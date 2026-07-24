@@ -1,0 +1,1476 @@
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+} from "react";
+import "./Home.css";
+
+import {
+  FaSearch,
+  FaBell,
+  FaUserCircle,
+  FaRobot,
+  FaClipboardList,
+  FaFilePdf,
+  FaFileAlt,
+  FaBrain,
+  FaMicrophone,
+  FaUsers,
+  FaChartLine,
+  FaCog,
+  FaCloudUploadAlt,
+  FaClock,
+  FaCheckCircle,
+  FaPlus,
+  FaFire,
+  FaQuoteLeft,
+  FaMoon,
+  FaSun,
+  FaSignOutAlt,
+  FaTrophy,
+  FaTimes,
+  FaGripVertical,
+  FaHistory,
+  FaCalendarCheck,
+  FaInbox,
+} from "react-icons/fa";
+
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  Tooltip,
+} from "recharts";
+
+/* ======================================================================
+   Constants
+   ====================================================================== */
+
+const CHART_DATA = [
+  { day: "Mon", hours: 2 },
+  { day: "Tue", hours: 4 },
+  { day: "Wed", hours: 3 },
+  { day: "Thu", hours: 6 },
+  { day: "Fri", hours: 5 },
+  { day: "Sat", hours: 7 },
+  { day: "Sun", hours: 4 },
+];
+
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DEFAULT_MINUTES = 25;
+const DURATION_OPTIONS = [15, 25, 30, 45, 60];
+const SHORT_BREAK_MINUTES = 5;
+const LONG_BREAK_MINUTES = 15;
+const SESSIONS_BEFORE_LONG_BREAK = 4;
+const HEATMAP_DAYS = 35; // 5 weeks
+const CONFETTI_PIECE_COUNT = 40;
+const CONFETTI_COLORS = ["#4338ca", "#f59e0b", "#10b981", "#ef4444", "#3b82f6"];
+const PRIORITY_META = {
+  high: { label: "High", color: "#ef4444" },
+  medium: { label: "Medium", color: "#f59e0b" },
+  low: { label: "Low", color: "#10b981" },
+};
+const QUOTES = [
+  { text: "Success is the sum of small efforts repeated day in and day out.", author: "Robert Collier" },
+  { text: "The expert in anything was once a beginner.", author: "Helen Hayes" },
+  { text: "Learning never exhausts the mind.", author: "Leonardo da Vinci" },
+  { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
+  { text: "The beautiful thing about learning is nobody can take it away from you.", author: "B.B. King" },
+  { text: "Small daily improvements are the key to staggering long-term results.", author: "Anonymous" },
+  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" },
+  { text: "Discipline is choosing between what you want now and what you want most.", author: "Anonymous" },
+  { text: "The future depends on what you do today.", author: "Mahatma Gandhi" },
+  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
+  { text: "Dream big and dare to fail.", author: "Norman Vaughan" },
+  { text: "Push yourself, because no one else is going to do it for you.", author: "Anonymous" },
+  { text: "Great things never come from comfort zones.", author: "Anonymous" },
+  { text: "Stay patient and trust your journey.", author: "Anonymous" },
+  { text: "Every accomplishment starts with the decision to try.", author: "John F. Kennedy" },
+  { text: "Do something today that your future self will thank you for.", author: "Sean Patrick Flanery" },
+  { text: "Hard work beats talent when talent doesn't work hard.", author: "Tim Notke" },
+  { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
+  { text: "Education is the passport to the future, for tomorrow belongs to those who prepare for it today.", author: "Malcolm X" },
+  { text: "Success usually comes to those who are too busy to be looking for it.", author: "Henry David Thoreau" },
+  { text: "Opportunities don't happen. You create them.", author: "Chris Grosser" },
+  { text: "The harder you work for something, the greater you'll feel when you achieve it.", author: "Anonymous" },
+  { text: "Don't stop until you're proud.", author: "Anonymous" },
+  { text: "Your limitation—it's only your imagination.", author: "Anonymous" },
+  { text: "Small progress is still progress.", author: "Anonymous" },
+  { text: "Stay focused and never give up.", author: "Anonymous" },
+  { text: "Consistency is what transforms average into excellence.", author: "Anonymous" },
+  { text: "Learning is a treasure that will follow its owner everywhere.", author: "Chinese Proverb" },
+  { text: "A little progress each day adds up to big results.", author: "Satya Nani" },
+  { text: "Success doesn't come from what you do occasionally. It comes from what you do consistently.", author: "Marie Forleo" },
+  { text: "The best way to predict the future is to create it.", author: "Peter Drucker" },
+  { text: "Don't limit your challenges. Challenge your limits.", author: "Anonymous" },
+  { text: "Focus on your goal. Don't look in any direction but ahead.", author: "Anonymous" },
+  { text: "The pain you feel today will be the strength you feel tomorrow.", author: "Anonymous" },
+  { text: "Every expert was once a beginner.", author: "Helen Hayes" },
+  { text: "Nothing will work unless you do.", author: "Maya Angelou" },
+  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
+  { text: "Quality is never an accident. It is always the result of intelligent effort.", author: "John Ruskin" },
+  { text: "Act as if what you do makes a difference. It does.", author: "William James" },
+  { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
+  { text: "You don't have to be great to start, but you have to start to be great.", author: "Zig Ziglar" },
+  { text: "Success is the product of daily habits—not once-in-a-lifetime transformations.", author: "James Clear" },
+  { text: "Doubt kills more dreams than failure ever will.", author: "Suzy Kassem" },
+  { text: "Your future is created by what you do today, not tomorrow.", author: "Robert Kiyosaki" },
+  { text: "Learning is the beginning of wealth.", author: "Jim Rohn" },
+  { text: "The difference between ordinary and extraordinary is that little extra.", author: "Jimmy Johnson" },
+  { text: "Keep your eyes on the stars and your feet on the ground.", author: "Theodore Roosevelt" },
+  { text: "Be stronger than your strongest excuse.", author: "Anonymous" },
+  { text: "Success is earned, not given.", author: "Anonymous" },
+  { text: "Every day is another chance to get better.", author: "Anonymous" },
+  { text: "Study while others are sleeping. Work while others are loafing.", author: "William A. Ward" },
+  { text: "Your dreams don't work unless you do.", author: "John C. Maxwell" },
+  { text: "The best investment you can make is in yourself.", author: "Warren Buffett" },
+  { text: "Keep learning, because life never stops teaching.", author: "Anonymous" },
+];
+const MODE_META = {
+  focus: { label: "Focus", emoji: "🍅" },
+  short: { label: "Short Break", emoji: "☕" },
+  long: { label: "Long Break", emoji: "🌿" },
+};
+
+let nextTodoId = 1;
+let nextToastId = 1;
+
+/* ======================================================================
+   Small helpers
+   ====================================================================== */
+
+function getDateStr(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatFocusTime(totalMinutes) {
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h <= 0) return `${m}m`;
+  return `${h}h ${m}m`;
+}
+
+function formatShortDate(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatTimeOfDay(isoString) {
+  const d = new Date(isoString);
+  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function playAlarmBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [0, 0.3, 0.6].forEach((offset) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.3);
+    });
+  } catch (e) {
+    // Audio not available in this environment — fail silently.
+  }
+}
+
+/* Small localStorage-backed state hook. Falls back to in-memory state
+   only if localStorage throws (e.g. private browsing / disabled storage). */
+function useLocalStorage(key, initialValue) {
+  const [value, setValue] = useState(() => {
+    try {
+      const stored = window.localStorage.getItem(key);
+      return stored !== null ? JSON.parse(stored) : initialValue;
+    } catch (e) {
+      return initialValue;
+    }
+  });
+
+  const setAndStore = useCallback(
+    (next) => {
+      setValue((prev) => {
+        const resolved = typeof next === "function" ? next(prev) : next;
+        try {
+          window.localStorage.setItem(key, JSON.stringify(resolved));
+        } catch (e) {
+          // Ignore storage failures — state still updates for this session.
+        }
+        return resolved;
+      });
+    },
+    [key]
+  );
+
+  return [value, setAndStore];
+}
+
+/* ======================================================================
+   Small presentational sub-components
+   ====================================================================== */
+
+function ToastStack({ toasts, onDismiss }) {
+  if (!toasts.length) return null;
+  return (
+    <div className="toast-stack" role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast toast-${t.type}`}>
+          <span>{t.message}</span>
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => onDismiss(t.id)}
+          >
+            <FaTimes />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ConfettiBurst({ show }) {
+  if (!show) return null;
+  const pieces = Array.from({ length: CONFETTI_PIECE_COUNT });
+  return (
+    <div className="confetti-burst" aria-hidden="true">
+      {pieces.map((_, i) => (
+        <span
+          key={i}
+          className="confetti-piece"
+          style={{
+            left: `${Math.random() * 100}%`,
+            animationDelay: `${(Math.random() * 0.4).toFixed(2)}s`,
+            background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ icon, message }) {
+  return (
+    <div className="empty-state">
+      {icon}
+      <p>{message}</p>
+    </div>
+  );
+}
+
+/* ======================================================================
+   Component
+   ====================================================================== */
+
+export default function Home() {
+  /* ---------------- Persisted preferences ---------------- */
+
+  const [theme, setTheme] = useLocalStorage("sv-theme", "light");
+  const [settings, setSettings] = useLocalStorage("sv-settings", {
+    notifications: true,
+    alarmSound: true,
+    autoBreak: true,
+    language: "English",
+    timerDuration: DEFAULT_MINUTES,
+  });
+  const [streakData, setStreakData] = useLocalStorage("sv-streak", {
+    currentStreak: 0,
+    bestStreak: 0,
+    lastStudyDate: null,
+    completedDates: [],
+  });
+  const [focusLog, setFocusLog] = useLocalStorage("sv-focus-log", {});
+  const [sessionHistory, setSessionHistory] = useLocalStorage("sv-session-history", []);
+
+  /* ---------------- Pomodoro timer state ---------------- */
+
+  const [selectedMinutes, setSelectedMinutes] = useState(
+    settings.timerDuration || DEFAULT_MINUTES
+  );
+  const [mode, setMode] = useState("focus"); // 'focus' | 'short' | 'long'
+  const [timeLeft, setTimeLeft] = useState(selectedMinutes * 60);
+  const [isRunning, setIsRunning] = useState(false);
+  const [sessionComplete, setSessionComplete] = useState(false);
+  const [lastCompletedMode, setLastCompletedMode] = useState(null);
+  const [sessionCount, setSessionCount] = useState(0);
+
+  /* ---------------- Todos ---------------- */
+
+  const [todos, setTodos] = useState([
+    { id: nextTodoId++, text: "Finish DBMS Notes", done: false, priority: "high" },
+    { id: nextTodoId++, text: "Complete AI Quiz", done: false, priority: "medium" },
+    { id: nextTodoId++, text: "Revise OS", done: false, priority: "medium" },
+    { id: nextTodoId++, text: "Upload CN PDF", done: false, priority: "low" },
+  ]);
+  const [newTodoText, setNewTodoText] = useState("");
+  const [newTodoPriority, setNewTodoPriority] = useState("medium");
+  const dragIdRef = useRef(null);
+  const [dragOverId, setDragOverId] = useState(null);
+
+  /* ---------------- AI Activity feed (kept as state so it can be searched/cleared) ---------------- */
+
+  const [aiActivity] = useState([
+    { id: 1, text: "Summary Generated - DBMS.pdf" },
+    { id: 2, text: "Quiz Created - Operating System" },
+    { id: 3, text: "Flashcards Ready" },
+    { id: 4, text: "Mind Map Generated" },
+    { id: 5, text: "Mock Interview Questions Ready" },
+  ]);
+
+  /* ---------------- Global search ---------------- */
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  /* ---------------- Toasts ---------------- */
+
+  const [toasts, setToasts] = useState([]);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const addToast = useCallback((message, type = "info") => {
+    const id = nextToastId++;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3500);
+  }, []);
+
+  /* ---------------- UI: profile dropdown + settings modal ---------------- */
+
+  const [showProfile, setShowProfile] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const profileRef = useRef(null);
+  const modalRef = useRef(null);
+  const settingsButtonRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfile(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  /* Settings modal: focus trap + Escape-to-close, restores focus on close */
+  useEffect(() => {
+    if (!showSettings) return;
+    const modalNode = modalRef.current;
+    if (!modalNode) return;
+
+    const focusable = modalNode.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    first && first.focus();
+
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        setShowSettings(false);
+        return;
+      }
+      if (e.key === "Tab" && focusable.length > 0) {
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      settingsButtonRef.current && settingsButtonRef.current.focus();
+    };
+  }, [showSettings]);
+
+  /* ---------------- Calendar (memoized) ---------------- */
+
+  const { monthLabel, year, calendarDays, todayDate } = useMemo(() => {
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+
+    const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+    const days = [];
+    for (let i = 0; i < firstDay; i++) days.push(null);
+    for (let day = 1; day <= daysInMonth; day++) days.push(day);
+
+    return {
+      monthLabel: today.toLocaleString("default", { month: "long" }),
+      year: currentYear,
+      calendarDays: days,
+      todayDate: today.getDate(),
+    };
+  }, []);
+
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState(todayDate);
+
+  const selectedCalendarDateStr = useMemo(() => {
+    const today = new Date();
+    const d = new Date(today.getFullYear(), today.getMonth(), selectedCalendarDay);
+    return d.toISOString().slice(0, 10);
+  }, [selectedCalendarDay]);
+
+  const selectedDayFocusMinutes = focusLog[selectedCalendarDateStr] || 0;
+
+  /* ---------------- Quote of the day (deterministic per calendar day) ---------------- */
+
+  const quote = useMemo(() => {
+    const start = new Date(new Date().getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((new Date() - start) / 86400000);
+    return QUOTES[dayOfYear % QUOTES.length];
+  }, []);
+
+  /* ---------------- Study streak: rolling last 7 days + monthly heatmap ---------------- */
+
+  const last7Days = useMemo(() => {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const dateStr = getDateStr(-i);
+      const weekdayIndex = new Date(`${dateStr}T00:00:00`).getDay();
+      days.push({
+        dateStr,
+        label: WEEKDAY_LABELS[weekdayIndex],
+        done: streakData.completedDates.includes(dateStr),
+        isToday: i === 0,
+      });
+    }
+    return days;
+  }, [streakData.completedDates]);
+
+  const [streakView, setStreakView] = useState("week"); // 'week' | 'month'
+
+  const monthlyHeatmap = useMemo(() => {
+    const days = [];
+    for (let i = HEATMAP_DAYS - 1; i >= 0; i--) {
+      const dateStr = getDateStr(-i);
+      days.push({
+        dateStr,
+        done: streakData.completedDates.includes(dateStr),
+        minutes: focusLog[dateStr] || 0,
+      });
+    }
+    return days;
+  }, [streakData.completedDates, focusLog]);
+
+  const todaysFocusMinutes = focusLog[getDateStr(0)] || 0;
+
+  /* ---------------- Confetti on new best streak ---------------- */
+
+  const [showConfetti, setShowConfetti] = useState(false);
+  const prevBestStreakRef = useRef(streakData.bestStreak);
+
+  useEffect(() => {
+    if (streakData.bestStreak > prevBestStreakRef.current) {
+      setShowConfetti(true);
+      addToast(`New best streak: ${streakData.bestStreak} days! 🎉`, "success");
+      const timeout = window.setTimeout(() => setShowConfetti(false), 2200);
+      prevBestStreakRef.current = streakData.bestStreak;
+      return () => window.clearTimeout(timeout);
+    }
+    prevBestStreakRef.current = streakData.bestStreak;
+  }, [streakData.bestStreak, addToast]);
+
+  /* ---------------- Notifications ---------------- */
+
+  const sendNotification = useCallback(
+    (title, body) => {
+      if (
+        settings.notifications &&
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          new Notification(title, { body });
+        } catch (e) {
+          // Notifications unsupported in this context — ignore.
+        }
+      }
+      // Always mirror it as an in-app toast, since browser notifications
+      // require a permission grant the user may not have given.
+      addToast(body || title, "info");
+    },
+    [settings.notifications, addToast]
+  );
+
+  const handleNotificationsToggle = useCallback((e) => {
+    const checked = e.target.checked;
+    if (
+      checked &&
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "default"
+    ) {
+      Notification.requestPermission();
+    }
+    setSettings((prev) => ({ ...prev, notifications: checked }));
+  }, [setSettings]);
+
+  /* ---------------- Focus log + streak updates ---------------- */
+
+  const logFocusMinutes = useCallback(
+    (mins) => {
+      const today = getDateStr(0);
+      setFocusLog((prev) => ({ ...prev, [today]: (prev[today] || 0) + mins }));
+    },
+    [setFocusLog]
+  );
+
+  const updateStreak = useCallback(() => {
+    const today = getDateStr(0);
+    setStreakData((prev) => {
+      if (prev.lastStudyDate === today) return prev; // already logged today
+      const yesterday = getDateStr(-1);
+      const newCurrent =
+        prev.lastStudyDate === yesterday ? prev.currentStreak + 1 : 1;
+      const newBest = Math.max(prev.bestStreak, newCurrent);
+      const completedDates = [...prev.completedDates, today].slice(-60);
+      return {
+        currentStreak: newCurrent,
+        bestStreak: newBest,
+        lastStudyDate: today,
+        completedDates,
+      };
+    });
+  }, [setStreakData]);
+
+  const logSessionHistory = useCallback(
+    (completedMode, minutes) => {
+      setSessionHistory((prev) => [
+        { id: `${Date.now()}`, mode: completedMode, minutes, completedAt: new Date().toISOString() },
+        ...prev,
+      ].slice(0, 10));
+    },
+    [setSessionHistory]
+  );
+
+  /* ---------------- Timer countdown ---------------- */
+  // Single interval owns the countdown. Do NOT add a second setInterval anywhere else —
+  // two intervals racing on the same state causes double-speed countdowns and can skip past 0.
+  useEffect(() => {
+    if (!isRunning || timeLeft <= 0) return;
+
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isRunning, timeLeft]);
+
+  /* ---------------- Session completion (focus <-> break transitions) ---------------- */
+
+  const handleSessionComplete = useCallback(() => {
+    setIsRunning(false);
+    setSessionComplete(true);
+    setLastCompletedMode(mode);
+
+    if (settings.alarmSound) playAlarmBeep();
+
+    if (mode === "focus") {
+      logFocusMinutes(selectedMinutes);
+      logSessionHistory("focus", selectedMinutes);
+      updateStreak();
+      sendNotification("Focus session complete! 🎉", "Time for a well-earned break.");
+
+      setSessionCount((prev) => {
+        const next = prev + 1;
+        const isLong = next % SESSIONS_BEFORE_LONG_BREAK === 0;
+        const nextMode = isLong ? "long" : "short";
+        const nextDuration = isLong ? LONG_BREAK_MINUTES : SHORT_BREAK_MINUTES;
+
+        setMode(nextMode);
+        setTimeLeft(nextDuration * 60);
+
+        if (settings.autoBreak) {
+          setIsRunning(true);
+          setSessionComplete(false);
+        }
+        return next;
+      });
+    } else {
+      logSessionHistory(mode, mode === "long" ? LONG_BREAK_MINUTES : SHORT_BREAK_MINUTES);
+      sendNotification("Break's over! ⏰", "Ready for another focus session?");
+      setMode("focus");
+      setTimeLeft(selectedMinutes * 60);
+    }
+  }, [
+    mode,
+    selectedMinutes,
+    settings.alarmSound,
+    settings.autoBreak,
+    logFocusMinutes,
+    logSessionHistory,
+    updateStreak,
+    sendNotification,
+  ]);
+
+  useEffect(() => {
+    if (isRunning && timeLeft === 0) {
+      handleSessionComplete();
+    }
+  }, [isRunning, timeLeft, handleSessionComplete]);
+
+  /* ---------------- Timer controls ---------------- */
+
+  const startTimer = useCallback(() => {
+    setSessionComplete(false);
+    setIsRunning(true);
+  }, []);
+
+  const pauseTimer = useCallback(() => {
+    setIsRunning(false);
+  }, []);
+
+  const resetTimer = useCallback(() => {
+    setIsRunning(false);
+    setSessionComplete(false);
+    const duration =
+      mode === "focus"
+        ? selectedMinutes
+        : mode === "long"
+        ? LONG_BREAK_MINUTES
+        : SHORT_BREAK_MINUTES;
+    setTimeLeft(duration * 60);
+  }, [mode, selectedMinutes]);
+
+  const handleDurationChange = useCallback(
+    (e) => {
+      const mins = Number(e.target.value);
+      setSelectedMinutes(mins);
+      setSettings((prev) => ({ ...prev, timerDuration: mins }));
+      setIsRunning(false);
+      setSessionComplete(false);
+      if (mode === "focus") {
+        setTimeLeft(mins * 60);
+      }
+    },
+    [mode, setSettings]
+  );
+
+  const modeDurationMinutes =
+    mode === "focus"
+      ? selectedMinutes
+      : mode === "long"
+      ? LONG_BREAK_MINUTES
+      : SHORT_BREAK_MINUTES;
+
+  const minutes = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+  const seconds = String(timeLeft % 60).padStart(2, "0");
+  const progressDeg = (timeLeft / (modeDurationMinutes * 60)) * 360;
+  const progressPct = Math.round((timeLeft / (modeDurationMinutes * 60)) * 100);
+  const cycleDisplay = (sessionCount % SESSIONS_BEFORE_LONG_BREAK) + 1;
+
+  /* ---------------- Keyboard shortcuts: Space = start/pause, R = reset ---------------- */
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (showSettings) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (isRunning) {
+          pauseTimer();
+        } else if (timeLeft > 0) {
+          startTimer();
+        }
+      } else if (e.key.toLowerCase() === "r") {
+        resetTimer();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isRunning, timeLeft, showSettings, startTimer, pauseTimer, resetTimer]);
+
+  /* ---------------- Tab title reflects the running countdown ---------------- */
+
+  useEffect(() => {
+    const originalTitle = "StudyVerse";
+    if (isRunning) {
+      document.title = `${minutes}:${seconds} · ${MODE_META[mode].label}`;
+    } else {
+      document.title = originalTitle;
+    }
+    return () => {
+      document.title = originalTitle;
+    };
+  }, [isRunning, minutes, seconds, mode]);
+
+  /* ---------------- Todo logic ---------------- */
+
+  const toggleTodo = useCallback((id) => {
+    setTodos((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+    );
+  }, []);
+
+  const addTodo = useCallback(
+    (e) => {
+      e.preventDefault();
+      const text = newTodoText.trim();
+      if (!text) return;
+      setTodos((prev) => [
+        ...prev,
+        { id: nextTodoId++, text, done: false, priority: newTodoPriority },
+      ]);
+      setNewTodoText("");
+    },
+    [newTodoText, newTodoPriority]
+  );
+
+  const removeTodo = useCallback((id) => {
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const handleTodoDragStart = useCallback((id) => {
+    dragIdRef.current = id;
+  }, []);
+
+  const handleTodoDragOver = useCallback((e, id) => {
+    e.preventDefault();
+    setDragOverId(id);
+  }, []);
+
+  const handleTodoDrop = useCallback((targetId) => {
+    const fromId = dragIdRef.current;
+    setDragOverId(null);
+    if (fromId == null || fromId === targetId) return;
+    setTodos((prev) => {
+      const next = [...prev];
+      const fromIdx = next.findIndex((t) => t.id === fromId);
+      const toIdx = next.findIndex((t) => t.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+    dragIdRef.current = null;
+  }, []);
+
+  const filteredTodos = useMemo(() => {
+    if (!normalizedQuery) return todos;
+    return todos.filter((t) => t.text.toLowerCase().includes(normalizedQuery));
+  }, [todos, normalizedQuery]);
+
+  const filteredActivity = useMemo(() => {
+    if (!normalizedQuery) return aiActivity;
+    return aiActivity.filter((a) => a.text.toLowerCase().includes(normalizedQuery));
+  }, [aiActivity, normalizedQuery]);
+
+  /* ---------------- Theme + settings helpers ---------------- */
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === "light" ? "dark" : "light"));
+  }, [setTheme]);
+
+  const updateSetting = useCallback(
+    (key, val) => {
+      setSettings((prev) => ({ ...prev, [key]: val }));
+    },
+    [setSettings]
+  );
+
+  return (
+    <div className="home-page" data-theme={theme}>
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <ConfettiBurst show={showConfetti} />
+
+      {/* ================= HEADER ================= */}
+
+      <header className="home-header">
+
+        <div className="logo">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4338ca" strokeWidth="2">
+            <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
+            <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
+          </svg>
+          <span>StudyVerse</span>
+        </div>
+
+        <div className="search-box">
+          <FaSearch />
+          <input
+            placeholder="Search PDFs, quizzes, tasks..."
+            aria-label="Search PDFs, quizzes, and tasks"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label="Clear search"
+              onClick={() => setSearchQuery("")}
+            >
+              <FaTimes />
+            </button>
+          )}
+        </div>
+
+        <div className="header-right">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Settings"
+            ref={settingsButtonRef}
+            onClick={() => setShowSettings(true)}
+          >
+            <FaCog className="header-icon" />
+          </button>
+
+          <button type="button" className="icon-button" aria-label="Notifications">
+            <FaBell className="header-icon" />
+          </button>
+
+          <div className="profile-wrap" ref={profileRef}>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Profile"
+              aria-expanded={showProfile}
+              onClick={() => setShowProfile((v) => !v)}
+            >
+              <FaUserCircle className="profile-icon" />
+            </button>
+
+            {showProfile && (
+              <div className="profile-dropdown">
+                <div className="profile-dropdown-header">
+                  <FaUserCircle className="profile-dropdown-avatar" />
+                  <div>
+                    <h4>John Doe</h4>
+                    <p>john@gmail.com</p>
+                    <p className="profile-meta">Semester 5 · Computer Science</p>
+                  </div>
+                </div>
+
+                <div className="profile-stats-grid">
+                  <div>
+                    <strong>94h</strong>
+                    <span>Study Hours</span>
+                  </div>
+                  <div>
+                    <strong>12</strong>
+                    <span>PDFs Uploaded</span>
+                  </div>
+                  <div>
+                    <strong>38</strong>
+                    <span>Quizzes Done</span>
+                  </div>
+                  <div>
+                    <strong>{streakData.currentStreak}</strong>
+                    <span>Day Streak</span>
+                  </div>
+                </div>
+
+                <ul className="profile-menu">
+                  <li><FaUserCircle /> My Profile</li>
+                  <li><FaTrophy /> Achievements</li>
+                  <li onClick={() => { setShowSettings(true); setShowProfile(false); }}>
+                    <FaCog /> Settings
+                  </li>
+                  <li className="profile-menu-toggle">
+                    {theme === "dark" ? <FaMoon /> : <FaSun />}
+                    <span>Dark Mode</span>
+                    <button
+                      type="button"
+                      className={`toggle-switch ${theme === "dark" ? "on" : ""}`}
+                      aria-label="Toggle dark mode"
+                      onClick={toggleTheme}
+                    >
+                      <span className="toggle-knob" />
+                    </button>
+                  </li>
+                  <li className="profile-menu-danger"><FaSignOutAlt /> Logout</li>
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+
+      </header>
+
+      {/* ================= DASHBOARD ================= */}
+
+      <div className="dashboard">
+
+        {/* ================= SIDEBAR ================= */}
+
+        <aside className="sidebar">
+
+          <h3>Workspace</h3>
+
+          <ul>
+            <li className="active">
+              <FaRobot />
+              AI Tutor
+            </li>
+            <li>
+              <FaClipboardList />
+              AI Quiz
+            </li>
+            <li>
+              <FaFilePdf />
+              My PDFs
+            </li>
+            <li>
+              <FaFileAlt />
+              Summary
+            </li>
+            <li>
+              <FaBrain />
+              Flashcards
+            </li>
+            <li>
+              <FaMicrophone />
+              Mock Interview
+            </li>
+            <li>
+              <FaUsers />
+              Focus Rooms
+            </li>
+          </ul>
+
+        </aside>
+
+        {/* ================= MAIN ================= */}
+
+        <main className="main">
+
+          {/* Welcome */}
+
+          <section className="welcome">
+            <h1>👋 Welcome Back!</h1>
+            <p>
+              Upload your study material and let AI generate summaries,
+              quizzes, flashcards and much more.
+            </p>
+
+            <div className="quote-of-day">
+              <FaQuoteLeft className="quote-icon" />
+              <div>
+                <p className="quote-text">{quote.text}</p>
+                <p className="quote-author">— {quote.author}</p>
+              </div>
+            </div>
+          </section>
+
+          {/* ================= Statistics ================= */}
+
+          <section className="stats">
+
+            <div className="stat-card purple">
+              <div className="stat-icon">
+                <FaFilePdf />
+              </div>
+              <div>
+                <h2>12</h2>
+                <p>PDFs Uploaded</p>
+              </div>
+            </div>
+
+            <div className="stat-card blue">
+              <div className="stat-icon">
+                <FaClipboardList />
+              </div>
+              <div>
+                <h2>38</h2>
+                <p>AI Quizzes</p>
+              </div>
+            </div>
+
+            <div className="stat-card green">
+              <div className="stat-icon">
+                <FaClock />
+              </div>
+              <div>
+                <h2>94h</h2>
+                <p>Study Hours</p>
+              </div>
+            </div>
+
+            <div className="stat-card orange">
+              <div className="stat-icon">
+                <FaChartLine />
+              </div>
+              <div>
+                <h2>91%</h2>
+                <p>AI Score</p>
+              </div>
+            </div>
+
+          </section>
+
+          {/* ================= Weekly Progress ================= */}
+
+          <section className="card">
+            <h2>📈 Weekly Progress</h2>
+            <ResponsiveContainer width="100%" height={250}>
+              <BarChart data={CHART_DATA}>
+                <XAxis dataKey="day" />
+                <Tooltip />
+                <Bar dataKey="hours" fill="#4338ca" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </section>
+
+          {/* ================= Upload ================= */}
+
+          <section className="upload-card">
+            <FaCloudUploadAlt className="upload-icon" />
+            <h2>Upload PDF</h2>
+            <p>Drag & Drop your PDF here or click below to browse.</p>
+            <button type="button">Browse PDF</button>
+          </section>
+
+          {/* ================= Bottom Grid ================= */}
+
+          <div className="bottom-grid">
+
+            {/* Left Column */}
+
+            <div>
+
+              {/* AI Activity */}
+
+              <section className="card recent-card">
+                <h2>🤖 AI Activity</h2>
+
+                {filteredActivity.length === 0 ? (
+                  <EmptyState
+                    icon={<FaInbox className="empty-state-icon" />}
+                    message={
+                      normalizedQuery
+                        ? "No activity matches your search."
+                        : "No AI activity yet — upload a PDF to get started."
+                    }
+                  />
+                ) : (
+                  filteredActivity.map((item) => (
+                    <div className="pdf-item" key={item.id}>
+                      <FaCheckCircle />
+                      <span>{item.text}</span>
+                    </div>
+                  ))
+                )}
+              </section>
+
+              {/* Todo */}
+
+              <section className="card todo-card">
+                <h2>✅ Today's Tasks</h2>
+
+                {filteredTodos.length === 0 ? (
+                  <EmptyState
+                    icon={<FaClipboardList className="empty-state-icon" />}
+                    message={
+                      normalizedQuery
+                        ? "No tasks match your search."
+                        : "No tasks yet — add one below."
+                    }
+                  />
+                ) : (
+                  filteredTodos.map((item) => (
+                    <div
+                      className={`todo-form todo-row ${dragOverId === item.id ? "drag-over" : ""}`}
+                      key={item.id}
+                      draggable
+                      onDragStart={() => handleTodoDragStart(item.id)}
+                      onDragOver={(e) => handleTodoDragOver(e, item.id)}
+                      onDragLeave={() => setDragOverId((id) => (id === item.id ? null : id))}
+                      onDrop={() => handleTodoDrop(item.id)}
+                    >
+                      <span className="drag-handle" aria-hidden="true">
+                        <FaGripVertical />
+                      </span>
+                      <input
+                        type="checkbox"
+                        id={`todo-${item.id}`}
+                        checked={item.done}
+                        onChange={() => toggleTodo(item.id)}
+                      />
+                      <label
+                        htmlFor={`todo-${item.id}`}
+                        style={item.done ? { textDecoration: "line-through", opacity: 0.6 } : undefined}
+                      >
+                        {item.text}
+                      </label>
+                      <span
+                        className="priority-badge"
+                        style={{ color: PRIORITY_META[item.priority].color, borderColor: PRIORITY_META[item.priority].color }}
+                      >
+                        {PRIORITY_META[item.priority].label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeTodo(item.id)}
+                        aria-label={`Remove task: ${item.text}`}
+                        className="todo-remove"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))
+                )}
+
+                <form onSubmit={addTodo} className="todo-form" style={{ marginTop: "0.5rem" }}>
+                  <input
+                    className="todo-input"
+                    type="text"
+                    value={newTodoText}
+                    onChange={(e) => setNewTodoText(e.target.value)}
+                    placeholder="Add a task..."
+                  />
+                  <select
+                    className="priority-select"
+                    value={newTodoPriority}
+                    onChange={(e) => setNewTodoPriority(e.target.value)}
+                    aria-label="Priority"
+                  >
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                  <button type="submit" aria-label="Add task">
+                    <FaPlus />
+                  </button>
+                </form>
+              </section>
+
+            </div>
+
+            {/* Right Column */}
+
+            <div>
+
+              {/* Calendar */}
+
+              <section className="card">
+                <h2>
+                  📅 {monthLabel} {year}
+                </h2>
+
+                <div className="calendar">
+                  {WEEKDAY_LABELS.map((day) => (
+                    <div key={day} className="calendar-day">
+                      {day}
+                    </div>
+                  ))}
+
+                  {calendarDays.map((day, index) => (
+                    <span
+                      key={index}
+                      className={`${day === todayDate ? "today" : ""} ${day === selectedCalendarDay ? "selected" : ""}`}
+                      onClick={() => day && setSelectedCalendarDay(day)}
+                      style={{ cursor: day ? "pointer" : "default" }}
+                    >
+                      {day || ""}
+                    </span>
+                  ))}
+                </div>
+
+                <p className="calendar-day-detail">
+                  <FaCalendarCheck className="calendar-day-detail-icon" />
+                  {formatShortDate(selectedCalendarDateStr)}:{" "}
+                  <strong>
+                    {selectedDayFocusMinutes > 0
+                      ? `${formatFocusTime(selectedDayFocusMinutes)} focused`
+                      : "No focus logged"}
+                  </strong>
+                </p>
+              </section>
+
+              {/* Study Streak */}
+
+              <section className="card streak-card">
+                <div className="streak-header">
+                  <h2><FaFire className="streak-flame" /> Study Streak</h2>
+                  <div className="streak-view-toggle">
+                    <button
+                      type="button"
+                      className={streakView === "week" ? "active" : ""}
+                      onClick={() => setStreakView("week")}
+                    >
+                      Week
+                    </button>
+                    <button
+                      type="button"
+                      className={streakView === "month" ? "active" : ""}
+                      onClick={() => setStreakView("month")}
+                    >
+                      Month
+                    </button>
+                  </div>
+                </div>
+
+                <div className="streak-numbers">
+                  <div>
+                    <strong>{streakData.currentStreak}</strong>
+                    <span>Current Streak</span>
+                  </div>
+                  <div>
+                    <strong>{streakData.bestStreak}</strong>
+                    <span>Best Streak</span>
+                  </div>
+                </div>
+
+                {streakView === "week" ? (
+                  <div className="streak-week">
+                    {last7Days.map((d) => (
+                      <div
+                        key={d.dateStr}
+                        className={`streak-day ${d.done ? "done" : ""} ${d.isToday ? "is-today" : ""}`}
+                      >
+                        <span className="streak-check">{d.done ? "✔" : "·"}</span>
+                        <span className="streak-label">{d.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="streak-heatmap" role="img" aria-label="Last 35 days study heatmap">
+                    {monthlyHeatmap.map((d) => (
+                      <span
+                        key={d.dateStr}
+                        className={`heatmap-cell ${d.done ? "done" : ""}`}
+                        title={`${formatShortDate(d.dateStr)}: ${d.minutes > 0 ? formatFocusTime(d.minutes) : "No focus logged"}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Timer */}
+
+              <section className="card timer-card">
+
+                <h2>{MODE_META[mode].emoji} {MODE_META[mode].label}</h2>
+
+                <p className="timer-session-count">
+                  Session {cycleDisplay} / {SESSIONS_BEFORE_LONG_BREAK}
+                </p>
+
+                <div className="timer-options">
+                  <label htmlFor="focus-duration">Focus Duration</label>
+
+                  <select
+                    id="focus-duration"
+                    value={selectedMinutes}
+                    onChange={handleDurationChange}
+                  >
+                    {DURATION_OPTIONS.map((mins) => (
+                      <option key={mins} value={mins}>
+                        {mins} Minutes
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div
+                  className="timer-circle"
+                  style={{
+                    background: `conic-gradient(#4338ca ${progressDeg}deg, #e8e8ff 0deg)`,
+                  }}
+                >
+                  <h1>{minutes}:{seconds}</h1>
+                  <span className="timer-pct">{progressPct}%</span>
+                </div>
+
+                {sessionComplete && (
+                  <p className="timer-complete-msg" role="status">
+                    {lastCompletedMode === "focus"
+                      ? "🎉 Session complete — take a break!"
+                      : "✅ Break's over — ready for another session?"}
+                  </p>
+                )}
+
+                <div className="timer-buttons">
+                  <button type="button" onClick={startTimer} disabled={isRunning || timeLeft === 0}>
+                    Start
+                  </button>
+                  <button type="button" onClick={pauseTimer} disabled={!isRunning}>
+                    Pause
+                  </button>
+                  <button type="button" onClick={resetTimer}>
+                    Reset
+                  </button>
+                </div>
+
+                <p className="timer-shortcut-hint">Space to start/pause · R to reset</p>
+
+                <p className="today-focus-time">
+                  Today's Focus: <strong>{formatFocusTime(todaysFocusMinutes)}</strong>
+                </p>
+
+                <div className="session-history">
+                  <h3><FaHistory /> Recent Sessions</h3>
+                  {sessionHistory.length === 0 ? (
+                    <p className="session-history-empty">No sessions logged yet today.</p>
+                  ) : (
+                    <ul>
+                      {sessionHistory.slice(0, 5).map((s) => (
+                        <li key={s.id}>
+                          <span>{MODE_META[s.mode].emoji} {MODE_META[s.mode].label}</span>
+                          <span>{s.minutes}m</span>
+                          <span className="session-history-time">{formatTimeOfDay(s.completedAt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+              </section>
+
+            </div>
+
+          </div>
+
+        </main>
+
+      </div>
+
+      {/* ================= SETTINGS MODAL ================= */}
+
+      {showSettings && (
+        <div
+          className="modal-overlay"
+          onClick={() => setShowSettings(false)}
+        >
+          <div
+            className="modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-modal-title"
+            ref={modalRef}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2 id="settings-modal-title">Settings</h2>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close settings"
+                onClick={() => setShowSettings(false)}
+              >
+                <FaTimes />
+              </button>
+            </div>
+
+            <div className="modal-body">
+
+              <label className="settings-row">
+                <span>Enable Notifications</span>
+                <input
+                  type="checkbox"
+                  checked={settings.notifications}
+                  onChange={handleNotificationsToggle}
+                />
+              </label>
+
+              <label className="settings-row">
+                <span>Alarm Sound</span>
+                <input
+                  type="checkbox"
+                  checked={settings.alarmSound}
+                  onChange={(e) => updateSetting("alarmSound", e.target.checked)}
+                />
+              </label>
+
+              <label className="settings-row">
+                <span>Auto Break</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoBreak}
+                  onChange={(e) => updateSetting("autoBreak", e.target.checked)}
+                />
+              </label>
+
+              <label className="settings-row">
+                <span>Timer Duration</span>
+                <select value={selectedMinutes} onChange={handleDurationChange}>
+                  {DURATION_OPTIONS.map((mins) => (
+                    <option key={mins} value={mins}>
+                      {mins} min
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="settings-row">
+                <span>Language</span>
+                <select
+                  value={settings.language}
+                  onChange={(e) => updateSetting("language", e.target.value)}
+                >
+                  <option>English</option>
+                  <option>Hindi</option>
+                  <option>Spanish</option>
+                </select>
+              </label>
+
+              <label className="settings-row">
+                <span>Theme</span>
+                <div className="theme-choice">
+                  <button
+                    type="button"
+                    className={theme === "light" ? "active" : ""}
+                    onClick={() => setTheme("light")}
+                  >
+                    <FaSun /> Light
+                  </button>
+                  <button
+                    type="button"
+                    className={theme === "dark" ? "active" : ""}
+                    onClick={() => setTheme("dark")}
+                  >
+                    <FaMoon /> Dark
+                  </button>
+                </div>
+              </label>
+
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setShowSettings(false)}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

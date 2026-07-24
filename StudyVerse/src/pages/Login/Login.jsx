@@ -1,7 +1,10 @@
 import React from "react";
 import "./Login.css";
+import { useNavigate } from "react-router-dom";
 
 export default function Login() {
+  const navigate = useNavigate();
+
   return (
     <div className="sv-page">
       {/* Header */}
@@ -63,9 +66,12 @@ export default function Login() {
               </div>
               <h3>Student</h3>
               <p>Access your AI tutor, quizzes, study groups and rewards.</p>
-              <button className="sv-btn sv-btn-dark">
-                Login as Student <span className="arrow">→</span>
-              </button>
+             <button
+  className="sv-btn sv-btn-dark"
+  onClick={() => navigate("/home")}
+>
+  Login as Student <span className="arrow">→</span>
+</button>
             </div>
 
             <div className="sv-card">
