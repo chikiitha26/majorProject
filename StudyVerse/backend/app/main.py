@@ -1,0 +1,103 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.pdf import router as pdf_router
+from app.api.quiz import router as quiz_router
+from app.api.summary import router as summary_router
+from app.api.flashcards import router as flashcards_router
+from app.api.tutor import router as tutor_router
+from app.api.interview import router as interview_router
+from app.api.todos import router as todos_router
+from app.api.activity import router as activity_router
+
+app = FastAPI(
+    title="StudyVerse API",
+    version="1.0.0"
+)
+
+# =========================
+# CORS CONFIGURATION
+# =========================
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# =========================
+# API ROUTERS
+# =========================
+
+app.include_router(pdf_router)
+app.include_router(quiz_router)
+app.include_router(summary_router)
+app.include_router(flashcards_router)
+app.include_router(tutor_router)
+app.include_router(interview_router)
+app.include_router(todos_router)
+app.include_router(activity_router)
+
+
+# =========================
+# BASIC TEST ROUTES
+# =========================
+
+@app.get("/")
+def home():
+    return {
+        "message": "Welcome to StudyVerse Backend 🚀"
+    }
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy"
+    }
+
+
+@app.get("/db-test")
+def db_test():
+    return {
+        "message": "Supabase connected successfully"
+    }
+
+
+# =========================
+# GEMINI TEST
+# =========================
+
+from app.services.ai.llm_service import generate_summary
+
+
+@app.get("/gemini-test")
+def gemini_test():
+    response = generate_summary(
+        "Database Management System is software that stores data."
+    )
+
+    return {
+        "response": response
+    }
+
+
+# =========================
+# FLASHCARD TEST
+# =========================
+
+from app.services.ai.llm_service import generate_flashcards
+
+
+@app.get("/flashcard-test")
+def flashcard_test():
+    return {
+        "flashcards": generate_flashcards(
+            "A DBMS stores, manages and retrieves data. SQL is used to query databases."
+        )
+    }
