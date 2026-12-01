@@ -1,6 +1,9 @@
 import { supabase } from "../supabaseClient";
 
-const BASE_URL = "http://127.0.0.1:8000";
+const BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ||
+  "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 const DEFAULT_TIMEOUT = 30000;
 const AI_TIMEOUT = 120000;
@@ -440,5 +443,17 @@ export async function reorderTodos(ids) {
     method: "PUT",
     headers: JSON_HEADERS,
     body: JSON.stringify({ ids }),
+  });
+}
+
+// Hybrid study plan (performance-based + content-based) for a finished quiz
+export async function getQuizRecommendations(payload) {
+  return request("/quiz/recommendations", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    timeout: AI_TIMEOUT,
   });
 }
