@@ -12,12 +12,9 @@ from app.services.pdf.ownership import (
     get_pdf_by_path_for_user,
     get_pdf_for_user,
 )
-from app.services.pdf.pdf_service import extract_text_from_pdf
+from app.services.pdf.text_cache import get_pdf_index
 from app.services.activity import log_activity
-from app.services.ai.llm_service import (
-    generate_quiz,
-    generate_recommendations,
-)
+from app.services.ai.llm_service import generate_quiz
 
 
 # ============================================================
@@ -374,10 +371,15 @@ def create_quiz(
     # Extract PDF text
     # --------------------------------------------------------
 
+    import time as _time
+    _t0 = _time.perf_counter()
+
     try:
-        text = extract_text_from_pdf(
+        # Cached after the first read, so repeat quizzes on the same PDF
+        # skip the download + page-reading step.
+        text = get_pdf_index(
             payload.storage_path
-        )
+        ).text
 
     except Exception as error:
         print("PDF EXTRACTION ERROR:", error)
@@ -390,6 +392,8 @@ def create_quiz(
                 "is accessible."
             ),
         )
+
+    print(f"[QUIZ] PDF text ready in {_time.perf_counter() - _t0:.1f}s ({len(text or '')} chars)")
 
     if not text or not text.strip():
         raise HTTPException(
@@ -426,6 +430,8 @@ def create_quiz(
     # --------------------------------------------------------
     # Parse and validate AI response
     # --------------------------------------------------------
+
+    print(f"[QUIZ] total time so far: {_time.perf_counter() - _t0:.1f}s")
 
     quiz = parse_quiz_json(raw_quiz)
 
@@ -975,10 +981,6 @@ def get_analytics(
                 "total_sessions": 0,
                 "trend": [],
                 "weak_topics": [],
-                "recommendations": (
-                    "Complete a quiz to start seeing "
-                    "your personalized analysis here."
-                ),
             }
 
         # ----------------------------------------------------
@@ -1132,7 +1134,7 @@ def get_analytics(
             topic_answers.items()
         ):
 
-            if len(topic_answers_list) < 2:
+            if not topic_answers_list:
                 continue
 
             correct_count = sum(
@@ -1170,36 +1172,7 @@ def get_analytics(
             topic["accuracy"]
         )
 
-        weak_topics = weak_topics[:5]
-
-        # ----------------------------------------------------
-        # AI recommendations
-        # ----------------------------------------------------
-
-        try:
-
-            recommendations = (
-                generate_recommendations(
-                    [
-                        topic["topic"]
-                        for topic in weak_topics
-                    ],
-                    average_percentage,
-                )
-            )
-
-        except Exception as error:
-
-            print(
-                "RECOMMENDATIONS ERROR:",
-                error,
-            )
-
-            recommendations = (
-                "Keep practicing consistently. "
-                "Personalized recommendations will "
-                "appear as you complete more quizzes."
-            )
+        weak_topics = weak_topics[:10]
 
         # ----------------------------------------------------
         # Final response
@@ -1214,7 +1187,6 @@ def get_analytics(
             "total_sessions": len(sessions),
             "trend": trend,
             "weak_topics": weak_topics,
-            "recommendations": recommendations,
         }
 
     except HTTPException:

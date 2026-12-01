@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FaClipboardList,
   FaFilePdf,
@@ -8,6 +8,10 @@ import {
   FaRedo,
   FaSave,
   FaBullseye,
+  FaEye,
+  FaArrowLeft,
+  FaStopwatch,
+  FaLightbulb,
 } from "react-icons/fa";
 import { getPDFs, generateQuiz, saveQuizSession } from "../../services/api";
 import { cleanQuizQuestion } from "../../utils/cleanText";
@@ -43,7 +47,9 @@ export default function Quiz() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
   const [finished, setFinished] = useState(false);
-  const [isRetake, setIsRetake] = useState(false);
+  const [isRetake, setIsRetake] = useState(false); // true = "incorrect only" retake (not saved)
+  const [originalQuestions, setOriginalQuestions] = useState([]);
+  const [resultView, setResultView] = useState("insights"); // insights | review
 
   const [saveState, setSaveState] = useState("idle"); // idle | saving | saved | declined | error
 
@@ -80,6 +86,8 @@ export default function Quiz() {
     setError(null);
     setSaveState("idle");
     setIsRetake(false);
+    setOriginalQuestions([]);
+    setResultView("insights");
   }
 
   function handleSelectPdf(e) {
@@ -100,7 +108,9 @@ export default function Quiz() {
         throw new Error("No quiz was returned.");
       }
 
-      setQuestions(result.quiz.map(cleanQuizQuestion));
+      const cleaned = result.quiz.map(cleanQuizQuestion);
+      setQuestions(cleaned);
+      setOriginalQuestions(cleaned);
       startTimeRef.current = Date.now();
     } catch (err) {
       console.error(err);
@@ -108,6 +118,23 @@ export default function Quiz() {
     } finally {
       setGenerating(false);
     }
+  }
+
+  // Retake the whole quiz again (same questions) - this is a full attempt, so it can be saved.
+  function handleRetakeQuiz() {
+    if (originalQuestions.length === 0) return;
+
+    setQuestions(originalQuestions);
+    setCurrentIndex(0);
+    setSelectedOption(null);
+    setBlankAnswer("");
+    setBlankSubmitted(false);
+    setBreakdown([]);
+    setFinished(false);
+    setSaveState("idle");
+    setIsRetake(false);
+    setResultView("insights");
+    startTimeRef.current = Date.now();
   }
 
   function handleRetakeIncorrect() {
@@ -123,6 +150,7 @@ export default function Quiz() {
     setFinished(false);
     setSaveState("idle");
     setIsRetake(true);
+    setResultView("insights");
     startTimeRef.current = Date.now();
   }
 
@@ -180,6 +208,7 @@ export default function Quiz() {
     } else {
       const elapsed = startTimeRef.current ? Math.round((Date.now() - startTimeRef.current) / 1000) : 0;
       setTimeTaken(elapsed);
+      setResultView("insights");
       setFinished(true);
     }
   }
@@ -218,6 +247,44 @@ export default function Quiz() {
 
   const score = breakdown.filter((b) => b.correct).length;
   const incorrectCount = breakdown.filter((b) => !b.correct).length;
+  const percentage = questions.length ? Math.round((score / questions.length) * 100) : 0;
+  const avgTimePerQuestion = questions.length ? Math.round(timeTaken / questions.length) : 0;
+  const incorrectAnswers = breakdown
+    .map((b, i) => ({ ...b, number: i + 1 }))
+    .filter((b) => !b.correct);
+
+  // Per-topic performance for the Learning Insights panel
+  const topicStats = useMemo(() => {
+    const map = {};
+    breakdown.forEach((b) => {
+      const topic = b.topic || "General";
+      if (!map[topic]) map[topic] = { topic, correct: 0, total: 0 };
+      map[topic].total += 1;
+      if (b.correct) map[topic].correct += 1;
+    });
+    return Object.values(map)
+      .map((t) => ({ ...t, accuracy: Math.round((t.correct / t.total) * 100) }))
+      .sort((a, b) => b.accuracy - a.accuracy || b.total - a.total);
+  }, [breakdown]);
+
+  const strongestTopic = topicStats.length > 1 && topicStats[0].accuracy > 0 ? topicStats[0] : null;
+  const weakestTopic =
+    topicStats.length > 1 && topicStats[topicStats.length - 1].accuracy < 100
+      ? topicStats[topicStats.length - 1]
+      : null;
+
+  function formatTime(seconds) {
+    if (seconds < 60) return `${seconds}s`;
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  }
+
+  function performanceLabel() {
+    if (percentage === 100) return "Perfect score! 🎉";
+    if (percentage >= 80) return "Excellent work!";
+    if (percentage >= 60) return "Good job!";
+    if (percentage >= 40) return "Getting there!";
+    return "Keep practicing!";
+  }
   const currentQuestion = questions[currentIndex];
   const currentType = currentQuestion?.type;
   const mcqAnswered = selectedOption !== null;
@@ -423,44 +490,164 @@ export default function Quiz() {
               </div>
             )}
 
-            {!generating && finished && (
-              <div className="quiz-results">
-                <div className="quiz-score-circle">
-                  {score}/{questions.length}
+            {!generating && finished && resultView === "review" && (
+              <div className="quiz-review">
+                <button
+                  type="button"
+                  className="quiz-back-btn"
+                  onClick={() => setResultView("insights")}
+                >
+                  <FaArrowLeft /> Back to Insights
+                </button>
+
+                <div className="quiz-review-header">
+                  <h3>Review Mistakes</h3>
+                  <p>
+                    {incorrectAnswers.length} incorrect{" "}
+                    {incorrectAnswers.length === 1 ? "answer" : "answers"} out of {questions.length}
+                  </p>
                 </div>
-                <h3>
-                  {score === questions.length
-                    ? "Perfect score! 🎉"
-                    : score >= questions.length / 2
-                    ? "Nice work!"
-                    : "Keep practicing!"}
-                </h3>
-                <p>
-                  You got {score} out of {questions.length} correct in {timeTaken}s.
+
+                {incorrectAnswers.length === 0 ? (
+                  <div className="quiz-review-empty">
+                    <FaCheckCircle /> No mistakes — every answer was correct!
+                  </div>
+                ) : (
+                  <div className="quiz-review-list">
+                    {incorrectAnswers.map((b) => (
+                      <div key={b.number} className="quiz-review-item">
+                        <div className="quiz-review-top">
+                          <span className="quiz-review-number">Question {b.number}</span>
+                          <span className="quiz-topic-tag">{b.topic}</span>
+                        </div>
+                        <p className="quiz-review-question">{b.question}</p>
+
+                        <div className="quiz-review-answer incorrect">
+                          <FaTimesCircle />
+                          <span>
+                            Your answer: <strong>{b.userAnswer || "—"}</strong>
+                          </span>
+                        </div>
+                        <div className="quiz-review-answer correct">
+                          <FaCheckCircle />
+                          <span>
+                            Correct answer: <strong>{b.correctAnswer}</strong>
+                          </span>
+                        </div>
+
+                        {b.explanation && (
+                          <div className="quiz-review-explanation">
+                            <FaLightbulb />
+                            <span>{b.explanation}</span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {incorrectAnswers.length > 0 && (
+                  <button
+                    type="button"
+                    className="quiz-retake-btn"
+                    onClick={handleRetakeIncorrect}
+                  >
+                    <FaBullseye /> Retake {incorrectCount} Incorrect Only
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!generating && finished && resultView === "insights" && (
+              <div className="quiz-insights">
+                <div className="quiz-insights-heading">
+                  <span className="quiz-insights-eyebrow">
+                    {isRetake ? "Retake · " : ""}Post-quiz: Learning Insights
+                  </span>
+                  <h3>Your quiz is completed!</h3>
+                </div>
+
+                <div className="quiz-score-circle large">
+                  <span className="quiz-score-percent">{percentage}%</span>
+                  <span className="quiz-score-fraction">
+                    {score} / {questions.length}
+                  </span>
+                </div>
+
+                <h4 className="quiz-performance-label">{performanceLabel()}</h4>
+                <p className="quiz-insights-sub">
+                  You answered {score} {score === 1 ? "question" : "questions"} correctly.
                 </p>
 
-                <div className="quiz-breakdown">
-                  <h4>Answer Breakdown</h4>
-                  {breakdown.map((b, i) => (
-                    <div key={i} className={"quiz-breakdown-item" + (b.correct ? " correct" : " incorrect")}>
-                      <div className="quiz-breakdown-icon">
-                        {b.correct ? <FaCheckCircle /> : <FaTimesCircle />}
-                      </div>
-                      <div className="quiz-breakdown-text">
-                        <p className="quiz-breakdown-question">{i + 1}. {b.question}</p>
-                        <p className="quiz-breakdown-answer">
-                          Your answer: <strong>{b.userAnswer}</strong>
-                          {!b.correct && (
-                            <>
-                              {" "}&nbsp;•&nbsp; Correct answer: <strong>{b.correctAnswer}</strong>
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                <div className="quiz-stat-row">
+                  <div className="quiz-stat">
+                    <FaCheckCircle className="quiz-stat-icon correct" />
+                    <strong>{score}</strong>
+                    <span>Correct</span>
+                  </div>
+                  <div className="quiz-stat">
+                    <FaTimesCircle className="quiz-stat-icon incorrect" />
+                    <strong>{incorrectCount}</strong>
+                    <span>Incorrect</span>
+                  </div>
+                  <div className="quiz-stat">
+                    <FaStopwatch className="quiz-stat-icon" />
+                    <strong>{formatTime(timeTaken)}</strong>
+                    <span>Total time</span>
+                  </div>
+                  <div className="quiz-stat">
+                    <FaClipboardList className="quiz-stat-icon" />
+                    <strong>{formatTime(avgTimePerQuestion)}</strong>
+                    <span>Avg / question</span>
+                  </div>
                 </div>
 
+                {topicStats.length > 0 && (
+                  <div className="quiz-topic-card">
+                    <h4>Topic Performance</h4>
+                    <div className="quiz-topic-list">
+                      {topicStats.map((t) => {
+                        const level =
+                          t.accuracy >= 80 ? "good" : t.accuracy >= 50 ? "average" : "weak";
+                        return (
+                          <div key={t.topic} className="quiz-topic-row">
+                            <div className="quiz-topic-row-top">
+                              <span className="quiz-topic-name">{t.topic}</span>
+                              <span className="quiz-topic-score">
+                                {t.correct}/{t.total} · {t.accuracy}%
+                              </span>
+                            </div>
+                            <div className="quiz-topic-bar">
+                              <div
+                                className={"quiz-topic-bar-fill " + level}
+                                style={{ width: `${t.accuracy}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {(strongestTopic || weakestTopic) && (
+                      <div className="quiz-topic-highlights">
+                        {strongestTopic && (
+                          <div className="quiz-highlight strong">
+                            <span>Strongest topic</span>
+                            <strong>{strongestTopic.topic}</strong>
+                          </div>
+                        )}
+                        {weakestTopic && (
+                          <div className="quiz-highlight weak">
+                            <span>Needs attention</span>
+                            <strong>{weakestTopic.topic}</strong>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ---------- Save analysis ---------- */}
                 {saveState === "idle" && !isRetake && (
                   <div className="quiz-save-prompt">
                     <p>Save this analysis to "My Analysis" for later?</p>
@@ -476,18 +663,55 @@ export default function Quiz() {
                 )}
 
                 {saveState === "saving" && <p className="quiz-save-status">Saving...</p>}
-                {saveState === "saved" && <p className="quiz-save-status success">Saved to My Analysis ✓</p>}
+                {saveState === "saved" && (
+                  <p className="quiz-save-status success">Saved to My Analysis ✓</p>
+                )}
                 {saveState === "declined" && <p className="quiz-save-status">Not saved.</p>}
-                {saveState === "error" && <p className="quiz-save-status error">Failed to save. Please try again.</p>}
-
-                <div className="quiz-result-actions">
-                  {incorrectCount > 0 && (
-                    <button type="button" className="quiz-retake-btn" onClick={handleRetakeIncorrect}>
-                      <FaBullseye /> Retake {incorrectCount} Incorrect Only
+                {saveState === "error" && (
+                  <div className="quiz-save-status error">
+                    Failed to save. Please try again.{" "}
+                    <button type="button" className="quiz-inline-link" onClick={handleSaveAnalysis}>
+                      Retry
                     </button>
-                  )}
-                  <button type="button" className="quiz-generate-btn" onClick={handleGenerate}>
-                    <FaRedo /> Try a New Quiz
+                  </div>
+                )}
+
+                {/* ---------- What next ---------- */}
+                <div className="quiz-next-section">
+                  <h4>What would you like to do next?</h4>
+                  <div className="quiz-next-grid">
+                    <button
+                      type="button"
+                      className="quiz-next-card"
+                      onClick={() => setResultView("review")}
+                      disabled={incorrectCount === 0}
+                    >
+                      <span className="quiz-next-card-icon">
+                        <FaEye />
+                      </span>
+                      <span className="quiz-next-card-text">
+                        <strong>Review mistakes</strong>
+                        <small>
+                          {incorrectCount === 0
+                            ? "No incorrect answers to review."
+                            : "See incorrect answers and explanations."}
+                        </small>
+                      </span>
+                    </button>
+
+                    <button type="button" className="quiz-next-card" onClick={handleRetakeQuiz}>
+                      <span className="quiz-next-card-icon">
+                        <FaRedo />
+                      </span>
+                      <span className="quiz-next-card-text">
+                        <strong>Retake quiz</strong>
+                        <small>Test your understanding again.</small>
+                      </span>
+                    </button>
+                  </div>
+
+                  <button type="button" className="quiz-link-btn" onClick={handleGenerate}>
+                    <FaMagic /> Generate a new quiz
                   </button>
                 </div>
               </div>

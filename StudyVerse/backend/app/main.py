@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.pdf import router as pdf_router
 from app.api.quiz import router as quiz_router
@@ -9,6 +10,7 @@ from app.api.tutor import router as tutor_router
 from app.api.interview import router as interview_router
 from app.api.todos import router as todos_router
 from app.api.activity import router as activity_router
+from app.services.ai.llm_service import LLMError
 
 app = FastAPI(
     title="StudyVerse API",
@@ -29,6 +31,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# =========================
+# AI ERRORS
+# =========================
+# When Gemini is overloaded / down, answer with a clean 503 instead of
+# crashing with a 500 stack trace.
+
+@app.exception_handler(LLMError)
+async def llm_error_handler(request, exc):
+    print("AI ERROR:", exc)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "The AI service is busy right now. Please try again in a few seconds."
+        },
+    )
+
 
 # =========================
 # API ROUTERS

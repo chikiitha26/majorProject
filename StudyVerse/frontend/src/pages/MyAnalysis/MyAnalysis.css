@@ -324,3 +324,131 @@
     grid-column: span 1;
   }
 }
+
+/* ============================================================
+   MY ANALYSIS - tabs, badges, weak topics
+   ============================================================ */
+
+.analysis-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.analysis-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #ddd;
+  background: #fafafa;
+  color: #555;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.analysis-tab:hover {
+  border-color: #6366f1;
+}
+
+.analysis-tab.active {
+  background: #6366f1;
+  border-color: #6366f1;
+  color: white;
+}
+
+.analysis-big-number.correct {
+  color: #1e7e34;
+}
+
+.analysis-big-number.incorrect {
+  color: #b3261e;
+}
+
+.analysis-latest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.analysis-pct-badge {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.analysis-pct-badge.good {
+  background: #e9f9ee;
+  color: #1e7e34;
+}
+
+.analysis-pct-badge.average {
+  background: #fff4e5;
+  color: #b98900;
+}
+
+.analysis-pct-badge.weak {
+  background: #fdecea;
+  color: #b3261e;
+}
+
+.analysis-weak-intro {
+  margin: 0 0 14px;
+}
+
+.analysis-weak-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.analysis-weak-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: #333;
+}
+
+.analysis-weak-item-top {
+  display: flex;
+  justify-content: space-between;
+}
+
+.analysis-bar {
+  height: 8px;
+  background: #eef0ff;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.analysis-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.analysis-bar-fill.good {
+  background: #34a853;
+}
+
+.analysis-bar-fill.average {
+  background: #f5a623;
+}
+
+.analysis-bar-fill.weak {
+  background: #ea4335;
+}
+
+.analysis-weak-meta {
+  font-size: 12px;
+  color: #888;
+}
