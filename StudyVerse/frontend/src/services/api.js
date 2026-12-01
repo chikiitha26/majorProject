@@ -359,7 +359,8 @@ export async function generateFlashcards(
 
 export async function askTutor(
   storagePath,
-  question
+  question,
+  history = []
 ) {
   return request("/tutor/ask", {
     method: "POST",
@@ -369,6 +370,7 @@ export async function askTutor(
     body: JSON.stringify({
       storage_path: storagePath,
       question: question.trim(),
+      history,
     }),
     timeout: AI_TIMEOUT,
   });
@@ -443,17 +445,5 @@ export async function reorderTodos(ids) {
     method: "PUT",
     headers: JSON_HEADERS,
     body: JSON.stringify({ ids }),
-  });
-}
-
-// Hybrid study plan (performance-based + content-based) for a finished quiz
-export async function getQuizRecommendations(payload) {
-  return request("/quiz/recommendations", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-    timeout: AI_TIMEOUT,
   });
 }
