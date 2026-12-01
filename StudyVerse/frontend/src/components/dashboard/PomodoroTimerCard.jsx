@@ -10,7 +10,7 @@ import {
 import {
   formatFocusTime,
   formatTimeOfDay,
-} from "../../utils/Helpers"; // or "../../utils/helpers" if you renamed the file
+} from "../../utils/helpers";
 
 export default function PomodoroTimer({
   mode,

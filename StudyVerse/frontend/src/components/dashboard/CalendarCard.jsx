@@ -6,7 +6,7 @@ import { WEEKDAY_LABELS } from "../../constants/dashboardConstants";
 import {
   formatShortDate,
   formatFocusTime,
-} from "../../utils/Helpers"; // change to "../../utils/helpers" if you renamed the file
+} from "../../utils/helpers";
 export default function CalendarCard({
   monthLabel,
   year,
