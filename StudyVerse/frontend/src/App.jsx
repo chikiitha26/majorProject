@@ -1,8 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-
 import Home from "./pages/Home/Home";
 import Login from "./pages/Login/Login";
-// import MyPDFsCard from "./pages/MyPDFs/MyPDFs";
 import Summary from "./pages/Summary/Summary";
 import Quiz from "./pages/Quiz/Quiz";
 import Flashcards from "./pages/Flashcards/Flashcards";
