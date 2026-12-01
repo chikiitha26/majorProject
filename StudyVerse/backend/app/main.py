@@ -11,6 +11,7 @@ from app.api.interview import router as interview_router
 from app.api.todos import router as todos_router
 from app.api.activity import router as activity_router
 from app.services.ai.llm_service import LLMError
+from app.database.supabase import supabase
 
 app = FastAPI(
     title="StudyVerse API",
@@ -83,7 +84,19 @@ def health():
 
 @app.get("/db-test")
 def db_test():
+    # Runs a real (tiny) query, so a bad URL/key or a downed database
+    # shows up here instead of reporting a false "connected".
+    try:
+        supabase.table("pdfs").select("id").limit(1).execute()
+    except Exception as error:
+        print("DB TEST ERROR:", type(error).__name__)
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "detail": "Database connection failed."},
+        )
+
     return {
+        "status": "ok",
         "message": "Supabase connected successfully"
     }
 

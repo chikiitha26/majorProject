@@ -11,5 +11,3 @@ if not SUPABASE_URL or not SUPABASE_KEY:
     raise ValueError("Supabase credentials are missing")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-print("URL:", SUPABASE_URL)
-print("Key starts with:", SUPABASE_KEY[:10])
